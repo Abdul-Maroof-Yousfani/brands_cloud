@@ -111,7 +111,7 @@ CommonHelper::reconnectMasterDatabase();
                     <div class="sm-bx">
                         <button class="btn settingListSb theme-bg" data-toggle="collapse"
                             data-target="#masterSetting<?= $counter ?>">
-                            <span><i class="<?= $icons[$row->main_menu_id] ?>" aria-hidden="true"></i></span>
+                            <span><i class="<?= isset($icons[$row->main_menu_id]) ? $icons[$row->main_menu_id] : 'glyphicon glyphicon-wrench' ?>" aria-hidden="true"></i></span>
                             <p><?php        echo $row->main_menu_id; ?></p>
                         </button>
                         <div id="masterSetting<?= $counter ?>" class="collapse pmastermnu">
@@ -694,7 +694,7 @@ CommonHelper::reconnectMasterDatabase();
                                 <ul class="nav navbar-nav">
                                     <li class="dropdown mega-dropdown">
                                         <a href="#" class="dropdown-toggle" data-toggle="dropdown"><i
-                                                class="<?= $icons[$row->main_menu_id] ?>" aria-hidden="true"></i>
+                                                class="<?= isset($icons[$row->main_menu_id]) ? $icons[$row->main_menu_id] : 'glyphicon glyphicon-wrench' ?>" aria-hidden="true"></i>
                                             <?php        echo $row->main_menu_id; ?></a>
                                         <ul class="dropdown-menu mega-dropdown-menu row">
                                             <?php

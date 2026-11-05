@@ -97,12 +97,16 @@ endif;
                 @if(in_array($row,$main_modules))
                     <?php
                     $main_menu_id = DB::table('main_menu_title')->select('main_menu_id')->where([['id','=',$row]])->value('main_menu_id');
+                    if(empty($main_menu_id)) {
+                        continue;
+                    }
+                    $iconClass = isset($icons[$main_menu_id]) ? $icons[$main_menu_id] : 'glyphicon glyphicon-wrench';
                     ?>
     <ul  class="m_list " id="myGroup">
         <li>
             <div class="sm-bx">
                 <button class="btn settingListSb theme-bg" data-toggle="collapse" data-target="#masterSetting<?=$counter?>" >
-                    <span><i class="<?=$icons[$main_menu_id]?>" aria-hidden="true"></i></span>
+                    <span><i class="<?=$iconClass?>" aria-hidden="true"></i></span>
                     <p><?php echo $main_menu_id;?></p>
                 </button>
                 <div id="masterSetting<?=$counter?>" class="collapse pmastermnu">
