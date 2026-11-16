@@ -216,19 +216,6 @@ class BaAttendanceReportController extends Controller
                 ->unique()
                 ->toArray();
 
-            $hasAttendance = false;
-            if (isset($allAttendanceData[$ba->emp_id])) {
-                foreach ($allAttendanceData[$ba->emp_id] as $att) {
-                    if (($att['clock_in'] && $att['clock_in'] != '-') || (isset($att['attendance_status']) && $att['attendance_status'] == 'P')) {
-                        $hasAttendance = true;
-                        break;
-                    }
-                }
-            }
-
-            if (empty($targetedBrandIds) && !$hasAttendance)
-                continue;
-
             if (!empty($targetedBrandIds)) {
                 $brandNames = DB::connection('mysql2')->table('brands')->whereIn('id', $targetedBrandIds)->pluck('name')->toArray();
                 $brandIds = $targetedBrandIds; // Only process targeted brands
