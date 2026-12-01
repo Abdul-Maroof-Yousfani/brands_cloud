@@ -49,7 +49,12 @@ class BaAttendanceReportController extends Controller
             return null;
         }
 
-        return Territory::whereIn('id', $territoryIds)->pluck('name')->all();
+        $zones = Territory::whereIn('id', $territoryIds)->pluck('name')->all();
+        if (in_array('Central', $zones, true) && !in_array('Central-I', $zones, true)) {
+            $zones[] = 'Central-I';
+        }
+
+        return $zones;
     }
 
     public function generateReport(Request $request)
