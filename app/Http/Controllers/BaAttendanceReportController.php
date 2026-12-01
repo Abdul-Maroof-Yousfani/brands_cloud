@@ -6,6 +6,7 @@ use App\BAFormation;
 use App\BaTargets;
 use App\Employees;
 use App\Models\Attendance;
+use App\Models\Territory;
 use App\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -17,23 +18,13 @@ class BaAttendanceReportController extends Controller
     {
         $baEmployeeIds = BAFormation::pluck('employee_id')->unique();
         
-        $user = auth()->user();
+        $allowedZones = $this->allowedZones(auth()->user());
         $zonesQuery = Employees::whereIn('emp_id', $baEmployeeIds)->whereNotNull('zone')->where('zone', '!=', '')->distinct();
         $employeesQuery = Employees::whereIn('emp_id', $baEmployeeIds);
         
-        if ($user && $user->acc_type !== 'client') {
-            $territoryIds = json_decode($user->territory_id, true);
-            if (is_array($territoryIds) && count($territoryIds) > 0) {
-                $allowedZones = \App\Models\Territory::whereIn('id', $territoryIds)->pluck('name')->toArray();
-                if (!empty($allowedZones)) {
-                    $zonesQuery->whereIn('zone', $allowedZones);
-                    $employeesQuery->whereIn('zone', $allowedZones);
-                }
-            } else {
-                // If they have no territory assigned and aren't client, show nothing
-                $zonesQuery->where('zone', 'impossible_zone_value');
-                $employeesQuery->where('zone', 'impossible_zone_value');
-            }
+        if ($allowedZones !== null) {
+            $zonesQuery->whereIn('zone', $allowedZones);
+            $employeesQuery->whereIn('zone', $allowedZones);
         }
         
         $data['employees'] = $employeesQuery->get();
@@ -41,6 +32,24 @@ class BaAttendanceReportController extends Controller
         $data['zones'] = $zonesQuery->pluck('zone');
         
         return view('BA.Reports.attendance_report', $data);
+    }
+
+    private function allowedZones(?User $user): ?array
+    {
+        if ($user && $user->acc_type === 'client') {
+            return null;
+        }
+
+        $territoryIds = $user ? json_decode($user->territory_id, true) : null;
+        if (!is_array($territoryIds) || $territoryIds === []) {
+            return [];
+        }
+
+        if (in_array('all', $territoryIds, true)) {
+            return null;
+        }
+
+        return Territory::whereIn('id', $territoryIds)->pluck('name')->all();
     }
 
     public function generateReport(Request $request)
@@ -60,29 +69,13 @@ class BaAttendanceReportController extends Controller
         $targetType = $request->target_type ?? 'qty';
         
         $zone = $request->zone;
-        if (is_array($zone) && in_array('all', $zone, true)) {
+        if (!is_array($zone) || $zone === [] || in_array('all', $zone, true)) {
             $zone = null;
         }
 
-        $user = auth()->user();
-        if ($user && $user->acc_type !== 'client') {
-            $territoryIds = json_decode($user->territory_id, true);
-            if (is_array($territoryIds) && count($territoryIds) > 0) {
-                $allowedZones = \App\Models\Territory::whereIn('id', $territoryIds)->pluck('name')->toArray();
-                if (!empty($allowedZones)) {
-                    // If they selected 'all', force it to their allowed zones
-                    // If they selected specific zones, filter them to make sure they're allowed
-                    if ($zone === null) {
-                        $zone = $allowedZones;
-                    } else {
-                        $zone = array_intersect($zone, $allowedZones);
-                    }
-                } else {
-                    $zone = ['impossible_zone_value'];
-                }
-            } else {
-                $zone = ['impossible_zone_value']; // Force no results
-            }
+        $allowedZones = $this->allowedZones(auth()->user());
+        if ($allowedZones !== null) {
+            $zone = $zone === null ? $allowedZones : array_intersect($zone, $allowedZones);
         }
 
         $dates = [];
@@ -106,14 +99,8 @@ class BaAttendanceReportController extends Controller
             ->when(!empty($employee_ids), function ($query) use ($employee_ids) {
                 $query->whereIn('emp_id', $employee_ids);
             })
-            ->when(!empty($zone) && is_array($zone), function ($query) use ($zone) {
-                $query->where(function($q) use ($zone) {
-                    foreach($zone as $z) {
-                        if (!empty($z)) {
-                            $q->orWhereRaw('TRIM(zone) = ?', [trim($z)]);
-                        }
-                    }
-                });
+            ->when($zone !== null, function ($query) use ($zone) {
+                $query->whereIn(DB::raw('TRIM(zone)'), array_map('trim', array_filter($zone, 'is_string')));
             })
             ->get()
             ->sortBy(function ($ba) {
