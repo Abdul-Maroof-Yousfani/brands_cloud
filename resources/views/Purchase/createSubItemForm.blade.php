@@ -29,6 +29,17 @@ $sys_code =CommonHelper::generateUniquePosNo('subitem','sys_no','ITEM');
     </div>
 @endif
 
+@if (session('product_import_errors'))
+    <div class="alert alert-warning">
+        <strong>Skipped CSV rows</strong>
+        <ul style="max-height: 300px; overflow-y: auto;">
+            @foreach (session('product_import_errors') as $importError)
+                <li>{{ $importError }}</li>
+            @endforeach
+        </ul>
+    </div>
+@endif
+
                     <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
                         <div class="well">
                             <div class="row">

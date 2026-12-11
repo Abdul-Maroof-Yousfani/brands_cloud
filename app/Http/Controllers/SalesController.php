@@ -1371,16 +1371,15 @@ public function uploadProduct(Request $request)
         
         if ($totalProcessed === 0) {
             DB::connection('mysql2')->rollBack();
-            
             $errorMessage = "No products were uploaded. ";
             if ($skippedRows > 0) {
-                $errorMessage .= "{$skippedRows} rows were skipped due to missing required fields.";
-                if (!empty($errors)) {
-                    $errorMessage .= " Errors: " . implode("; ", array_slice($errors, 0, 5));
-                }
+                $errorMessage .= "{$skippedRows} rows skipped.";
             }
-            
-            return redirect()->back()->with('error', $errorMessage);
+
+            return redirect()->back()->with([
+                'error' => $errorMessage,
+                'product_import_errors' => $errors,
+            ]);
         }
 
         DB::connection('mysql2')->commit();
@@ -1395,12 +1394,13 @@ public function uploadProduct(Request $request)
 
         $message = "Products uploaded successfully: {$insertedCount} inserted, {$updatedCount} updated";
         if ($skippedRows > 0) {
-            $message .= ", {$skippedRows} rows skipped (missing required fields). Detailed log saved in storage/logs/skipped_products.txt";
+            $message .= ", {$skippedRows} rows skipped.";
         }
 
         return redirect()->back()->with([
             'success' => $message,
-            'stats' => "Inserted: {$insertedCount}, Updated: {$updatedCount}, Skipped: {$skippedRows}"
+            'stats' => "Inserted: {$insertedCount}, Updated: {$updatedCount}, Skipped: {$skippedRows}",
+            'product_import_errors' => $errors,
         ]);
 
     } catch (\Exception $e) {
