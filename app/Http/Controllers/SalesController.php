@@ -1260,6 +1260,7 @@ public function uploadProduct(Request $request)
             $product_name = trim($row[3]);
             $brand_name = trim($row[8]);
             $sku_code = !empty($row[2]) ? trim($row[2]) : null;
+            $product_barcode = trim($row[7] ?? '');
 
             // ✅ SIRF YEH FIELDS TRULY REQUIRED HAIN
             $required_fields = [
@@ -1267,13 +1268,13 @@ public function uploadProduct(Request $request)
                 'product_name' => $product_name,
                 'brand_name' => $brand_name,
                 'uom' => $row[5] ?? null,
-                'product_barcode' => $row[7] ?? null,
+                'product_barcode' => $product_barcode,
                 'product_status' => $row[31] ?? null,
             ];
 
             $missing_fields = [];
             foreach ($required_fields as $field_name => $field_value) {
-                if (empty($field_value)) {
+                if ($field_name === 'product_barcode' ? $product_barcode === '' : empty($field_value)) {
                     $missing_fields[] = $field_name;
                 }
             }
@@ -1306,7 +1307,7 @@ public function uploadProduct(Request $request)
                 'product_description' => !empty($row[4]) ? trim($row[4]) : null,
                 'uom' => !empty($row[5]) ? CommonHelper::get_id_from_db_by_name_for_product(trim($row[5]), 'uom') : 0,
                 'packing' => !empty($row[6]) ? trim($row[6]) : null,
-                'product_barcode' => !empty($row[7]) ? trim($row[7]) : null,
+                'product_barcode' => $product_barcode,
                 'brand_id' => $brand_id,
                 'group_id' => !empty($row[9]) ? CommonHelper::get_id_from_db_by_name_for_product(trim($row[9]), 'company_groups') : 0,
                 'main_ic_id' => !empty($row[10]) ? CommonHelper::get_id_from_db_by_name_for_product(trim($row[10]), 'category') : 0,
