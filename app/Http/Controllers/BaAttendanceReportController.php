@@ -16,7 +16,7 @@ class BaAttendanceReportController extends Controller
 {
     public function index()
     {
-        $baEmployeeIds = BAFormation::pluck('employee_id')->unique();
+        $baEmployeeIds = BAFormation::where('status', 1)->pluck('employee_id')->unique();
         
         $allowedZones = $this->allowedZones(auth()->user());
         $zonesQuery = Employees::whereIn('emp_id', $baEmployeeIds)->whereNotNull('zone')->where('zone', '!=', '')->distinct();
@@ -88,7 +88,7 @@ class BaAttendanceReportController extends Controller
             $dates[] = $date->format('Y-m-d');
         }
 
-        $formationQuery = BAFormation::query();
+        $formationQuery = BAFormation::where('status', 1);
         if (!empty($brand_id) && is_array($brand_id)) {
             $formationQuery->where(function($q) use ($brand_id) {
                 foreach($brand_id as $id) {
@@ -109,7 +109,7 @@ class BaAttendanceReportController extends Controller
             })
             ->get()
             ->sortBy(function ($ba) {
-                $formation = BAFormation::where('employee_id', $ba->emp_id)->first();
+                $formation = BAFormation::where('employee_id', $ba->emp_id)->where('status', 1)->first();
                 if ($formation && $formation->brands_ids) {
                     $bIds = json_decode($formation->brands_ids, true);
                     if (is_array($bIds) && !empty($bIds)) {
@@ -172,7 +172,7 @@ class BaAttendanceReportController extends Controller
         }
 
         foreach ($bas as $ba) {
-            $formation = BAFormation::where('employee_id', $ba->emp_id)->first();
+            $formation = BAFormation::where('employee_id', $ba->emp_id)->where('status', 1)->first();
             $brandIds = [];
             if ($formation && $formation->brands_ids) {
                 $bIds = json_decode($formation->brands_ids, true);
