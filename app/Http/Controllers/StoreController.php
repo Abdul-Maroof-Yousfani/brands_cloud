@@ -655,72 +655,49 @@ class StoreController extends Controller
             $brand_ids = (array) $request->input('brand_id', []);
             $territory_id = $request->territory_id ?? null;
 
-            $user = Auth::user();
-            $isUser = $user && $user->acc_type == 'user';
-
-            if ($isUser) {
-                $territory_ids = json_decode($user->territory_id, true);
-                if (!is_array($territory_ids)) {
-                    $territory_ids = [$user->territory_id];
-                }
-
-                $warehouseList = DB::connection('mysql2')->table('stock')
-                    ->whereIn('territory', $territory_ids)
-                    ->where('status', 1)
-                    ->distinct()
-                    ->pluck('warehouse_id');
-
-                $warehouseQuery = DB::connection('mysql2')->table('warehouse')
-                    ->whereIn('id', $warehouseList)
-                    ->where('status', 1);
-
-                if ($request->show_virtual != '1') {
-                    $warehouseQuery->where('is_virtual', 0);
-                }
-                $warehouses = $warehouseQuery->get();
-
-                $subitem_ids = DB::connection('mysql2')->table('stock')
-                    ->whereIn('territory', $territory_ids)
-                    ->where('status', 1)
-                    ->distinct()
-                    ->pluck('sub_item_id');
-
-                $products = DB::connection('mysql2')->table('subitem')
-                    ->whereIn('id', $subitem_ids)
-                    ->where('status', 1)
-                    ->distinct()
-                    ->get(['id', 'product_name']);
-
-                $brandList = DB::connection('mysql2')->table('subitem')
-                    ->whereIn('id', $subitem_ids)
-                    ->whereNotNull('brand_id')
-                    ->pluck('brand_id');
-
-                $brands = DB::connection('mysql2')->table('brands')
-                    ->whereIn('id', $brandList)
-                    ->where('status', 1)
-                    ->get(['id', 'name']);
-
-                $territories = DB::connection('mysql2')->table('territories')
-                    ->whereIn('id', $territory_ids)
-                    ->where('status', 1)
-                    ->get(['id', 'name']);
-            } else {
-                $warehouseQuery = DB::connection('mysql2')->table('warehouse')->where('status', 1);
-                if ($request->show_virtual != '1') {
-                    $warehouseQuery->where('is_virtual', 0);
-                }
-                $warehouses = $warehouseQuery->get();
-                $products = DB::connection('mysql2')->table('subitem')->where('status', 1)->get(['id', 'product_name']);
-                $brands = DB::connection('mysql2')->table('brands')->where('status', 1)->get(['id', 'name']);
-                $territories = DB::connection('mysql2')->table('territories')->where('status', 1)->get(['id', 'name']);
+            $user = $request->user();
+            abort_unless($user, 401);
+            $territoryQuery = DB::connection('mysql2')->table('territories')->where('status', 1);
+            $warehouseQuery = DB::connection('mysql2')->table('warehouse')->where('status', 1);
+            $restricted = $user->acc_type == 'user';
+            if ($restricted) {
+                $assigned = json_decode($user->territory_id, true) ?? $user->territory_id;
+                $territoryQuery->whereIn('id', array_filter((array) $assigned));
+            }
+            $territories = $territoryQuery->get(['id', 'name']);
+            if ($restricted) {
+                $warehouseQuery->whereIn('territory_id', $territories->pluck('id'));
+            }
+            if ($territory_id) {
+                $warehouseQuery->where('territory_id', $territory_id);
+            }
+            if ($request->show_virtual != '1') {
+                $warehouseQuery->where('is_virtual', 0);
+            }
+            $warehouses = $warehouseQuery->get(['id', 'name']);
+            $allowedIds = $warehouses->pluck('id');
+            if ($request->ajax() && $request->options_for === 'warehouses') {
+                return response()->json($warehouses);
             }
 
-            $defaultProducts = DB::connection('mysql2')
-                ->table('subitem')
-                ->where('status', 1)
-                ->limit(5)
-                ->get(['id', 'product_name']);
+            if (!$request->ajax() || $request->options_for === 'brands') {
+                $items = DB::connection('mysql2')->table('subitem')->where('status', 1);
+                $brandQuery = DB::connection('mysql2')->table('brands')->where('status', 1);
+                if ($restricted || $territory_id || $warehouse_ids) {
+                    $stock = DB::connection('mysql2')->table('stock')->where('status', 1)
+                        ->whereIn('warehouse_id', $allowedIds);
+                    if ($warehouse_ids) {
+                        $stock->whereIn('warehouse_id', $warehouse_ids);
+                    }
+                    $items->whereIn('id', $stock->distinct()->pluck('sub_item_id'));
+                    $brandQuery->whereIn('id', (clone $items)->distinct()->pluck('brand_id'));
+                }
+                $brands = $brandQuery->get(['id', 'name']);
+                if ($request->ajax()) {
+                    return response()->json($brands);
+                }
+                $defaultProducts = $items->limit(5)->get(['id', 'product_name']);
+            }
 
 
             if ($request->ajax()) {
@@ -774,20 +751,9 @@ class StoreController extends Controller
                 $query->groupBy('si.id', 'w.id');
 
 
-                if (!empty($warehouse_ids)) {
+                $query->whereIn('s.warehouse_id', $allowedIds);
+                if ($warehouse_ids) {
                     $query->whereIn('s.warehouse_id', $warehouse_ids);
-                } elseif ($territory_id) {
-                    $territoryWarehouseIds = DB::connection('mysql2')->table('stock')
-                        ->where('territory', $territory_id)
-                        ->where('status', 1)
-                        ->distinct()
-                        ->pluck('warehouse_id');
-
-                    if ($territoryWarehouseIds->isNotEmpty()) {
-                        $query->whereIn('s.warehouse_id', $territoryWarehouseIds);
-                    } else {
-                        $query->whereRaw('0=1');
-                    }
                 }
 
                 if ($product_id) {
@@ -835,7 +801,6 @@ class StoreController extends Controller
 
             return view('Store.closing_report', compact(
                 'warehouses',
-                'products',
                 'brands',
                 'defaultProducts',
                 'territories'

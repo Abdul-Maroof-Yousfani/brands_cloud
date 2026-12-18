@@ -49,6 +49,9 @@
                 </tr>
             </thead>
             <tbody>
+                @if (empty($stocks))
+                    <tr><td colspan="{{ 9 + count($warehouses) }}" class="text-center">No stock found for the selected filters.</td></tr>
+                @endif
                 @php $counter = 1; @endphp
                 @foreach($stocks as $row)
                     @php
@@ -85,6 +88,7 @@
             </tbody>
 
             {{-- Footer Total Row --}}
+            @if (!empty($stocks))
             <tfoot>
                 <tr class="totals-row">
                     <td colspan="7" class="text-end">Total</td>
@@ -97,6 +101,7 @@
                     <td>{{ ($grandTotal) }}</td>
                 </tr>
             </tfoot>
+            @endif
         </table>
     </div>
 </div>

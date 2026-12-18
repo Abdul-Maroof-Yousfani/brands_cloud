@@ -23,6 +23,16 @@ if (isset($_GET['item_id'])) {
             margin-right: 0 !important;
             margin-left: 0 !important;
         }
+        #list_data .row { display:grid; grid-template-columns:repeat(auto-fit,minmax(185px,1fr)); gap:14px; margin:0; }
+        #list_data .row::before, #list_data .row::after { display:none; }
+        #list_data .row > div { width:100%; min-width:0; padding:0; }
+        #list_data .form-group { margin-bottom:0; }
+        #list_data .control-label { display:block; text-align:left; margin-bottom:5px; }
+        #list_data .select2-container { width:100% !important; }
+        #list_data .select2-selection, #list_data input[type=date] { min-height:36px; }
+        #list_data .select2-selection--single .select2-selection__rendered { line-height:34px; }
+        #list_data .checkbox, #list_data .checkbox label { padding:0; }
+        #list_data .checkbox input { position:static; }
     </style>
 
 
@@ -47,7 +57,7 @@ if (isset($_GET['item_id'])) {
                         <div class="panel-body">
                             <form method="get" id="list_data" class="form-horizontal">
                                 <?php csrf_token(); ?>
-                                <div class="row" style="align-items:flex-end; display:flex; flex-wrap:wrap;">
+                                <div class="row">
 
                                     {{-- As On Date --}}
                                     <div class="col-md-2 col-sm-6 col-xs-12">
@@ -61,12 +71,14 @@ if (isset($_GET['item_id'])) {
                                     </div>
 
                                     {{-- Territory --}}
-                                    <div class="col-md-2 col-sm-6 col-xs-12" style="margin-left: 32px;">
+                                    <div class="col-md-2 col-sm-6 col-xs-12">
                                         <div class="form-group">
                                             <label class="control-label">Territory</label>
                                             <select name="territory_id" id="territory_id" class="form-control select2"
                                                 onchange="getWarehousesByTerritory()">
-                                                <option value="">All Territories</option>
+                                                @if ($territories->count() != 1 || Auth::user()->acc_type != 'user')
+                                                    <option value="">All Territories</option>
+                                                @endif
                                                 @foreach ($territories as $territory)
                                                     <option value="{{ $territory->id }}"
                                                         {{ request('territory_id') == $territory->id ? 'selected' : '' }}>
@@ -174,7 +186,9 @@ if (isset($_GET['item_id'])) {
 
     <script>
         $(document).ready(function() {
-            $('.select2').select2();
+            $('#territory_id').select2();
+            $('#warehouse_id').select2({placeholder: 'All Warehouses'});
+            $('#brand_id').select2({placeholder: 'All Brands'});
 
             // Only initialize datepicker if the plugin is available
             if ($.fn.datepicker) {
@@ -318,94 +332,29 @@ if (isset($_GET['item_id'])) {
     </script>
 
     <script>
-        function getWarehousesByTerritory() {
-            let territory_id = $('#territory_id').val();
-            let show_virtual = $('#show_virtual').is(':checked') ? 1 : 0;
+        let warehouseRequest, brandRequest;
 
-            $.ajax({
-                url: '{{ route('ajax.get.warehouses') }}',
-                type: 'GET',
-                data: {
-                    territory_id: territory_id,
-                    show_virtual: show_virtual
-                },
-                success: function(data) {
-                    let $warehouse = $('#warehouse_id');
-
-                    $warehouse.empty().append('<option value="">All Warehouses</option>');
-
-                    $.each(data, function(i, warehouse) {
-                        $warehouse.append('<option value="' + warehouse.id + '">' + warehouse.name +
-                            '</option>');
-                    });
-
-                    // Refresh Select2 dropdown
-                    $warehouse.trigger('change.select2');
-                },
-                error: function(xhr) {
-                    console.error('Error fetching warehouses:', xhr.responseText);
-                }
-            });
+        function loadOptions(field, type) {
+            const select = $(field).empty().trigger('change.select2');
+            return $.getJSON(window.location.href.split('#')[0],
+                $('#list_data').serialize() + '&options_for=' + type,
+                function(rows) {
+                    rows.forEach(row => select.append(new Option(row.name, row.id)));
+                    select.trigger('change.select2');
+                });
         }
 
+        function getWarehousesByTerritory() {
+            if (warehouseRequest) warehouseRequest.abort();
+            warehouseRequest = loadOptions('#warehouse_id', 'warehouses');
+            refreshBrands();
+        }
 
+        function refreshBrands() {
+            if (brandRequest) brandRequest.abort();
+            brandRequest = loadOptions('#brand_id', 'brands');
+        }
 
-        // $('#warehouse_id').on('change', function () {
-        //     let warehouse_id = $(this).val();
-
-        //     $.ajax({
-        //         url: '{{ route('ajax.get.brands') }}',
-        //         type: 'GET',
-        //         data: { warehouse_id: warehouse_id },
-        //         success: function (data) {
-        //             let $brand = $('#brand_id');
-
-        //             $brand.empty().append('<option value="">All Brands</option>');
-
-        //             $.each(data, function (i, brand) {
-        //                 $brand.append('<option value="' + brand.id + '">' + brand.name + '</option>');
-        //             });
-
-        //             // Refresh select2
-        //             $brand.trigger('change.select2');
-        //         },
-        //         error: function (xhr) {
-        //             console.error('Error fetching brands:', xhr.responseText);
-        //         }
-        //     });
-        // });
-
-        $('#warehouse_id').on('change', function() {
-            let warehouse_ids = $(this).val(); // Get multiple selected IDs
-
-            $.ajax({
-                url: '{{ route('ajax.get.brands') }}',
-                type: 'GET',
-                data: {
-                    warehouse_id: warehouse_ids
-                }, // Pass array
-                success: function(data) {
-                    let $brand = $('#brand_id');
-
-                    $brand.empty().append('<option value="">All Brands</option>');
-
-                    // Avoid duplicates using a set or checking IDs
-                    let brandIds = new Set();
-
-                    data.forEach(function(brand) {
-                        if (!brandIds.has(brand.id)) {
-                            brandIds.add(brand.id);
-                            $brand.append('<option value="' + brand.id + '">' + brand.name +
-                                '</option>');
-                        }
-                    });
-
-                    $brand.trigger('change.select2');
-                },
-                error: function(xhr) {
-                    console.error('Error fetching brands:', xhr.responseText);
-                }
-            });
-        });
+        $('#warehouse_id').on('change', refreshBrands);
     </script>
 @endsection
